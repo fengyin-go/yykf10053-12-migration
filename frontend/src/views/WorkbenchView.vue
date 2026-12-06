@@ -60,6 +60,15 @@
             >
               {{ action }}
             </button>
+            <button
+              v-if="meta.key === 'supply'"
+              class="link"
+              type="button"
+              :data-testid="`reconcile-${row.id}`"
+              @click="openReconcile(row)"
+            >
+              车检核对
+            </button>
           </td>
         </tr>
         <tr v-if="!rows.length">
@@ -69,6 +78,33 @@
         </tr>
       </tbody>
     </table></div>
+
+    <div v-if="meta.key === 'supply'" class="reconcile-banner" data-testid="supply-reconcile-banner">
+      <div class="page-actions">
+        <button class="btn primary" type="button" data-testid="open-reconcile-workbench" @click="openReconcile(null)">
+          打开车检核对（凭据对照领料来源）
+        </button>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table" data-testid="supply-reconcile-table">
+          <thead>
+            <tr><th>消耗编号</th><th>车检核对结果</th><th>采用车检</th><th>补给凭据</th><th>文件来源/格式</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="`trace-${String(row.id)}`" :data-testid="`supply-trace-${row.id}`">
+              <td>{{ row['消耗编号'] }}</td>
+              <td>{{ row['车检核对结果'] ?? '待核对' }}</td>
+              <td>{{ row['车检记录编号'] ?? '—' }}</td>
+              <td>{{ row['补给凭据编号'] ?? '—' }}</td>
+              <td>
+                <template v-if="row['车检来源文件']">{{ row['车检来源文件'] }}｜{{ row['车检格式'] }}</template>
+                <template v-else>—</template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
 
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
@@ -90,6 +126,13 @@
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
     </footer>
+
+    <SupplyReconcileDialog
+      :open="reconcileOpen"
+      :prefill="reconcilePrefill"
+      @close="reconcileOpen = false"
+      @done="reload"
+    />
   </section>
 </template>
 
@@ -103,6 +146,7 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/local-service'
+import SupplyReconcileDialog from '@/components/SupplyReconcileDialog.vue'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -115,6 +159,13 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const reconcileOpen = ref(false)
+const reconcilePrefill = ref<{ supplyId?: number; vehicleNo?: string; inspectDate?: string }>({})
+
+function openReconcile(row: EntryRow | null) {
+  reconcilePrefill.value = row ? { supplyId: Number(row.id) } : {}
+  reconcileOpen.value = true
+}
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },

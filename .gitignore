@@ -21,6 +21,7 @@ pip-wheel-metadata/
 dist/
 build/
 out/
+.test-build/
 target/
 **/target/
 .gradle/
